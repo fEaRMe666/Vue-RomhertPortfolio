@@ -1,6 +1,9 @@
 <script setup>
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { WEB3FORMS_ACCESS_KEY, WEB3FORMS_ENDPOINT } from '../config/contact.js'
+import {
+  WEB3FORMS_ACCESS_KEY,
+  WEB3FORMS_ENDPOINT,
+} from '../config/contact.js'
 
 const SITE_KEY = '6LdvG3MtAAAAAMK6m5lldAcnFacGJBIq6wP2iRnf'
 
@@ -23,73 +26,127 @@ const recaptchaError = ref('')
 
 let recaptchaLoadInterval = null
 
-// Callback called by reCAPTCHA when successful
+// Called by reCAPTCHA after the visitor completes the challenge.
 function onRecaptchaSuccess(token) {
   recaptchaToken.value = token
   recaptchaError.value = ''
 }
 
-// Callback when expired
+// Called when the reCAPTCHA token expires.
 function onRecaptchaExpired() {
   recaptchaToken.value = ''
-  recaptchaError.value = 'The reCAPTCHA expired. Please complete it again.'
+  recaptchaError.value =
+    'The reCAPTCHA expired. Please complete it again.'
 }
 
+// Called when Google reCAPTCHA encounters a loading or network error.
 function onRecaptchaError() {
   recaptchaToken.value = ''
-  recaptchaError.value = 'The reCAPTCHA could not load. Check your connection and try again.'
+  recaptchaError.value =
+    'The reCAPTCHA could not load. Check your connection and try again.'
 }
 
-// Function to render the reCAPTCHA widget
+// Render the Google reCAPTCHA widget.
 function renderRecaptcha() {
   if (!window.grecaptcha) {
     console.error('reCAPTCHA not loaded')
     return
   }
 
-  if (recaptchaWidgetId.value !== null || !recaptchaContainer.value) return
+  // Prevent rendering the same widget more than once.
+  if (
+    recaptchaWidgetId.value !== null ||
+    !recaptchaContainer.value
+  ) {
+    return
+  }
 
-  recaptchaWidgetId.value = window.grecaptcha.render(recaptchaContainer.value, {
-    sitekey: SITE_KEY,
-    size: window.innerWidth <= 390 ? 'compact' : 'normal',
-    callback: onRecaptchaSuccess,
-    'expired-callback': onRecaptchaExpired,
-    'error-callback': onRecaptchaError,
-  })
+  recaptchaWidgetId.value = window.grecaptcha.render(
+    recaptchaContainer.value,
+    {
+      sitekey: SITE_KEY,
+      size: window.innerWidth <= 390 ? 'compact' : 'normal',
+      callback: onRecaptchaSuccess,
+      'expired-callback': onRecaptchaExpired,
+      'error-callback': onRecaptchaError,
+    },
+  )
 }
 
-// Function to reset reCAPTCHA
+// Reset the CAPTCHA after an attempt.
 function resetRecaptcha() {
-  if (recaptchaWidgetId.value !== null && window.grecaptcha?.reset) {
+  if (
+    recaptchaWidgetId.value !== null &&
+    window.grecaptcha?.reset
+  ) {
     window.grecaptcha.reset(recaptchaWidgetId.value)
   }
 
   recaptchaToken.value = ''
 }
 
+// Clear the contact form after successful submission.
+function resetForm() {
+  form.name = ''
+  form.email = ''
+  form.phone = ''
+  form.concern = 'Quotation'
+  form.message = ''
+
+  submitError.value = ''
+  recaptchaError.value = ''
+}
+
+// Get an error message from the Web3Forms response.
+function getResponseMessage(result) {
+  if (
+    typeof result?.message === 'string' &&
+    result.message.trim()
+  ) {
+    return result.message
+  }
+
+  if (
+    typeof result?.data?.message === 'string' &&
+    result.data.message.trim()
+  ) {
+    return result.data.message
+  }
+
+  return 'The message could not be sent. Please try again.'
+}
+
+// Wait for the async Google script to become available.
 onMounted(() => {
   recaptchaLoadInterval = window.setInterval(() => {
     if (window.grecaptcha?.render) {
       renderRecaptcha()
+
       window.clearInterval(recaptchaLoadInterval)
       recaptchaLoadInterval = null
     }
   }, 100)
 })
 
+// Stop the loading interval when the component is removed.
 onBeforeUnmount(() => {
   if (recaptchaLoadInterval !== null) {
     window.clearInterval(recaptchaLoadInterval)
+    recaptchaLoadInterval = null
   }
 })
 
 async function submitForm(event) {
-  if (isSubmitting.value) return
+  if (isSubmitting.value) {
+    return
+  }
 
   submitError.value = ''
 
+  // Do not submit until the CAPTCHA is completed.
   if (!recaptchaToken.value) {
-    recaptchaError.value = 'Please complete the reCAPTCHA before sending your message.'
+    recaptchaError.value =
+      'Please complete the reCAPTCHA before sending your message.'
     return
   }
 
@@ -97,12 +154,18 @@ async function submitForm(event) {
   isSubmitting.value = true
 
   try {
-    const formData = new FormData(event.currentTarget)
+    const formElement = event.currentTarget
+    const formData = new FormData(formElement)
 
-    // The free Web3Forms plan rejects CAPTCHA fields as a Pro feature.
-    // Keep reCAPTCHA as a client-side gate, but do not send its token to
-    // Web3Forms. The widget automatically creates g-recaptcha-response, so
-    // it must be removed explicitly from the outgoing FormData.
+    /*
+     * Web3Forms treats CAPTCHA fields as part of its paid CAPTCHA
+     * integration. The visible Google CAPTCHA is retained as a
+     * client-side requirement, but its fields are removed from the
+     * Web3Forms request so the free plan can submit the email.
+     *
+     * The Google widget automatically creates:
+     * g-recaptcha-response
+     */
     formData.delete('g-recaptcha-response')
     formData.delete('recaptcha_response')
 
@@ -111,7 +174,15 @@ async function submitForm(event) {
       body: formData,
     })
 
-    const result = await response.json()
+    let result
+
+    try {
+      result = await response.json()
+    } catch {
+      throw new Error(
+        'The email service returned an invalid response. Please try again.',
+      )
+    }
 
     if (!response.ok || !result.success) {
       throw new Error(getResponseMessage(result))
@@ -119,6 +190,8 @@ async function submitForm(event) {
 
     resetForm()
     resetRecaptcha()
+
+    // Open the Bootstrap success modal.
     successModalTrigger.value?.click()
   } catch (error) {
     submitError.value =
@@ -127,7 +200,9 @@ async function submitForm(event) {
         : 'The message could not be sent. Please try again.'
 
     resetRecaptcha()
-    recaptchaError.value = 'Please complete the reCAPTCHA again before retrying.'
+
+    recaptchaError.value =
+      'Please complete the reCAPTCHA again before retrying.'
   } finally {
     isSubmitting.value = false
   }
@@ -135,17 +210,45 @@ async function submitForm(event) {
 </script>
 
 <template>
-  <section id="contact" class="portfolio-section contact-section" aria-labelledby="contact-title">
+  <section
+    id="contact"
+    class="portfolio-section contact-section"
+    aria-labelledby="contact-title"
+  >
     <div class="contact-main-container container">
-      <h1 id="contact-title" class="text-paleyellow text-center">Contact Me</h1>
+      <h1
+        id="contact-title"
+        class="text-paleyellow text-center"
+      >
+        Contact Me
+      </h1>
 
       <div class="hire-forms-container">
         <div class="mail-container">
-          <form class="contact-form p-3 rounded" @submit.prevent="submitForm">
-            <input type="hidden" name="access_key" :value="WEB3FORMS_ACCESS_KEY" />
-            <input type="hidden" name="subject" :value="`Portfolio Inquiry: ${form.concern}`" />
-            <input type="hidden" name="from_name" value="Romhert Alteza Portfolio" />
+          <form
+            class="contact-form p-3 rounded"
+            @submit.prevent="submitForm"
+          >
+            <!-- Web3Forms settings -->
+            <input
+              type="hidden"
+              name="access_key"
+              :value="WEB3FORMS_ACCESS_KEY"
+            />
 
+            <input
+              type="hidden"
+              name="subject"
+              :value="`Portfolio Inquiry: ${form.concern}`"
+            />
+
+            <input
+              type="hidden"
+              name="from_name"
+              value="Romhert Alteza Portfolio"
+            />
+
+            <!-- Web3Forms honeypot -->
             <input
               type="checkbox"
               name="botcheck"
@@ -156,7 +259,13 @@ async function submitForm(event) {
             />
 
             <div class="form-group mb-3">
-              <label class="text-light" for="name">Name</label>
+              <label
+                class="text-light"
+                for="name"
+              >
+                Name
+              </label>
+
               <input
                 id="name"
                 v-model.trim="form.name"
@@ -170,7 +279,13 @@ async function submitForm(event) {
             </div>
 
             <div class="form-group mb-3">
-              <label class="text-light" for="email">Email address</label>
+              <label
+                class="text-light"
+                for="email"
+              >
+                Email address
+              </label>
+
               <input
                 id="email"
                 v-model.trim="form.email"
@@ -184,7 +299,13 @@ async function submitForm(event) {
             </div>
 
             <div class="form-group mb-3">
-              <label class="text-light" for="contact-number">Contact Number</label>
+              <label
+                class="text-light"
+                for="contact-number"
+              >
+                Contact Number
+              </label>
+
               <input
                 id="contact-number"
                 v-model.trim="form.phone"
@@ -197,16 +318,42 @@ async function submitForm(event) {
             </div>
 
             <div class="form-group mb-3">
-              <label class="text-light" for="concern">Concern</label>
-              <select id="concern" v-model="form.concern" name="concern" class="form-control" required>
-                <option>Quotation</option>
-                <option>Appointment</option>
-                <option>Follow-Up</option>
+              <label
+                class="text-light"
+                for="concern"
+              >
+                Concern
+              </label>
+
+              <select
+                id="concern"
+                v-model="form.concern"
+                name="concern"
+                class="form-control"
+                required
+              >
+                <option value="Quotation">
+                  Quotation
+                </option>
+
+                <option value="Appointment">
+                  Appointment
+                </option>
+
+                <option value="Follow-Up">
+                  Follow-Up
+                </option>
               </select>
             </div>
 
             <div class="form-group mb-3">
-              <label class="text-light" for="message">Message</label>
+              <label
+                class="text-light"
+                for="message"
+              >
+                Message
+              </label>
+
               <textarea
                 id="message"
                 v-model.trim="form.message"
@@ -217,9 +364,17 @@ async function submitForm(event) {
               ></textarea>
             </div>
 
+            <!-- Google reCAPTCHA -->
             <div class="recaptcha-field mb-3">
-              <label class="text-light d-block mb-2">Spam Protection</label>
-              <div ref="recaptchaContainer" class="recaptcha-container"></div>
+              <label class="text-light d-block mb-2">
+                Spam Protection
+              </label>
+
+              <div
+                ref="recaptchaContainer"
+                class="recaptcha-container"
+              ></div>
+
               <p
                 v-if="recaptchaError"
                 class="recaptcha-error mt-2 mb-0"
@@ -230,19 +385,31 @@ async function submitForm(event) {
               </p>
             </div>
 
-            <p v-if="submitError" class="alert alert-danger py-2" role="alert" aria-live="polite">
+            <!-- Web3Forms/API error -->
+            <p
+              v-if="submitError"
+              class="alert alert-danger py-2"
+              role="alert"
+              aria-live="polite"
+            >
               {{ submitError }}
             </p>
 
-            <button type="submit" class="btn btn-light" :disabled="isSubmitting">
+            <button
+              type="submit"
+              class="btn btn-light"
+              :disabled="isSubmitting"
+            >
               <span
                 v-if="isSubmitting"
                 class="spinner-border spinner-border-sm me-2"
                 aria-hidden="true"
               ></span>
+
               {{ isSubmitting ? 'Sending...' : 'Send Email' }}
             </button>
 
+            <!-- Hidden Bootstrap modal trigger -->
             <button
               ref="successModalTrigger"
               type="button"
@@ -268,6 +435,7 @@ async function submitForm(event) {
       </div>
     </div>
 
+    <!-- Success modal -->
     <div
       id="messageSentModal"
       class="modal fade submission-success-modal"
@@ -278,27 +446,44 @@ async function submitForm(event) {
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content success-feedback-panel">
           <div class="modal-body text-center">
-            <div class="success-check" aria-hidden="true">
+            <div
+              class="success-check"
+              aria-hidden="true"
+            >
               <i class="bi bi-check-lg"></i>
             </div>
 
-            <h2 id="message-sent-title" class="success-feedback-title">
+            <h2
+              id="message-sent-title"
+              class="success-feedback-title"
+            >
               Form submitted successfully!
             </h2>
 
             <p class="success-feedback-message">
-              Thank you for reaching out to me.<br />
-              I’ll review your submission and get back to you soon.
+              Thank you for reaching out to me.
+              <br />
+              I’ll review your submission and get back to you
+              soon.
             </p>
 
-            <button type="button" class="btn success-go-back-button" data-bs-dismiss="modal">
-              <i class="bi bi-arrow-left me-2" aria-hidden="true"></i>
+            <button
+              type="button"
+              class="btn success-go-back-button"
+              data-bs-dismiss="modal"
+            >
+              <i
+                class="bi bi-arrow-left me-2"
+                aria-hidden="true"
+              ></i>
+
               Go Back
             </button>
           </div>
 
           <div class="success-feedback-footer">
-            This form is powered by <strong>Web3Forms</strong>
+            This form is powered by
+            <strong>Web3Forms</strong>
           </div>
         </div>
       </div>
