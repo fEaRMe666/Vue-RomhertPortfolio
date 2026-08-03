@@ -2,7 +2,7 @@
   {
     "id": 1,
     "title": "3D plot automation",
-    "description": "Development and maintenance of CAD systems that are responsible for checking design standards, generating 2D layouts into 3D models, and printing out material tables, erection plans, and assembly plans. Developed macros and scripts to automate routine tasks and enhance productivity. Successfully integrated CAD systems with other software platforms and systems.",
+    "description": "Development and maintenance of CAD-based 3D plot systems, with a focus on software quality, debugging, and feature improvement. I investigate and reproduce user-reported issues using CAD data, databases, Excel files, and other testing environments, then develop or modify functions according to technical specifications. I also prepare and translate release notes, documentation, bug reports, and Japanese technical materials, support patch and bug-fix coordination, and supervise delegated projects to ensure compliance with company standards.",
     "image": "/images/projects/3d-plot-automation.jpeg"
   },
   {
@@ -14,13 +14,13 @@
   {
     "id": 3,
     "title": "HVAC 3D Layout",
-    "description": "Designing HVAC systems using computer-aided design (CAD) software. Proficient in using CAD tools such as AutoCAD and Cadwe'll Tfas to create detailed HVAC plans. My experience includes designing HVAC systems for commercial and residential buildings, calculating load requirements, and selecting appropriate equipment and materials. Experienced collaborating with architects and contractors to ensure that HVAC plans are integrated smoothly with overall building plans.",
+    "description": "Developed detailed 2D construction plans and 3D HVAC models that balanced feasibility, efficiency, and cost-effectiveness. I prepared design, construction, and as-built drawings according to company presentation standards. I also reviewed project outputs to ensure compliance with company's safety and quality guidelines.",
     "image": "/images/projects/hvac-3d-layout.jpg"
   },
   {
     "id": 4,
     "title": "Test Engineer",
-    "description": "Tested various VBA applications to ensure proper functionality before release, verified compatibility of existing applications with updated operating systems and frameworks, and utilized Japanese language proficiency to translate system and function documentation from Japanese to English prior to deployment.",
+    "description": "Tested VBA applications to confirm that functions met company specifications and quality standards before release. I also performed compatibility testing for VBA and .NET applications across upgraded operating systems, frameworks, and other system environments. In addition, I translated technical documents between Japanese and English for development and deployment.",
     "image": "/images/projects/test-engineer.jpg"
   },
   {
