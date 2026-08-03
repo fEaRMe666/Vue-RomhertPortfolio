@@ -1,6 +1,10 @@
 <script setup>
-import { reactive, ref } from 'vue'
-import { WEB3FORMS_ACCESS_KEY, WEB3FORMS_ENDPOINT } from '../config/contact.js'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import {
+  RECAPTCHA_SITE_KEY,
+  WEB3FORMS_ACCESS_KEY,
+  WEB3FORMS_ENDPOINT,
+} from '../config/contact.js'
 
 const form = reactive({
   name: '',
@@ -14,6 +18,14 @@ const isSubmitting = ref(false)
 const submitError = ref('')
 const successModalTrigger = ref(null)
 
+const recaptchaContainer = ref(null)
+const recaptchaWidgetId = ref(null)
+const recaptchaToken = ref('')
+const recaptchaError = ref('')
+
+let recaptchaLoadInterval = null
+let recaptchaLoadStartedAt = 0
+
 function resetForm() {
   form.name = ''
   form.email = ''
@@ -26,14 +38,105 @@ function getResponseMessage(result) {
   return result?.message || result?.body?.message || 'The message could not be sent.'
 }
 
+function onRecaptchaSuccess(token) {
+  recaptchaToken.value = token
+  recaptchaError.value = ''
+}
+
+function onRecaptchaExpired() {
+  recaptchaToken.value = ''
+  recaptchaError.value = 'The reCAPTCHA expired. Please complete it again.'
+}
+
+function onRecaptchaError() {
+  recaptchaToken.value = ''
+  recaptchaError.value = 'The reCAPTCHA could not load. Check your connection and try again.'
+}
+
+function renderRecaptcha() {
+  if (
+    recaptchaWidgetId.value !== null ||
+    !recaptchaContainer.value ||
+    !window.grecaptcha?.render
+  ) {
+    return false
+  }
+
+  try {
+    recaptchaWidgetId.value = window.grecaptcha.render(recaptchaContainer.value, {
+      sitekey: RECAPTCHA_SITE_KEY,
+      size: window.innerWidth <= 390 ? 'compact' : 'normal',
+      callback: onRecaptchaSuccess,
+      'expired-callback': onRecaptchaExpired,
+      'error-callback': onRecaptchaError,
+    })
+
+    return true
+  } catch (error) {
+    console.error('Unable to render reCAPTCHA:', error)
+    onRecaptchaError()
+    return false
+  }
+}
+
+function stopRecaptchaLoader() {
+  if (recaptchaLoadInterval !== null) {
+    window.clearInterval(recaptchaLoadInterval)
+    recaptchaLoadInterval = null
+  }
+}
+
+function resetRecaptcha() {
+  if (recaptchaWidgetId.value !== null && window.grecaptcha?.reset) {
+    window.grecaptcha.reset(recaptchaWidgetId.value)
+  }
+
+  recaptchaToken.value = ''
+}
+
+onMounted(() => {
+  recaptchaLoadStartedAt = Date.now()
+
+  if (renderRecaptcha()) return
+
+  recaptchaLoadInterval = window.setInterval(() => {
+    if (renderRecaptcha()) {
+      stopRecaptchaLoader()
+      return
+    }
+
+    if (Date.now() - recaptchaLoadStartedAt >= 15000) {
+      stopRecaptchaLoader()
+      recaptchaError.value =
+        'The reCAPTCHA service did not load. Refresh the page or check your connection.'
+    }
+  }, 100)
+})
+
+onBeforeUnmount(() => {
+  stopRecaptchaLoader()
+})
+
 async function submitForm(event) {
   if (isSubmitting.value) return
 
   submitError.value = ''
+
+  if (!recaptchaToken.value) {
+    recaptchaError.value = 'Please complete the reCAPTCHA before sending your message.'
+    return
+  }
+
+  recaptchaError.value = ''
   isSubmitting.value = true
 
   try {
     const formData = new FormData(event.currentTarget)
+
+    // Include both common field names so the captcha token travels with the
+    // Web3Forms request. The secret key is never exposed in this frontend.
+    formData.set('g-recaptcha-response', recaptchaToken.value)
+    formData.set('recaptcha_response', recaptchaToken.value)
 
     const response = await fetch(WEB3FORMS_ENDPOINT, {
       method: 'POST',
@@ -47,12 +150,18 @@ async function submitForm(event) {
     }
 
     resetForm()
+    resetRecaptcha()
     successModalTrigger.value?.click()
   } catch (error) {
     submitError.value =
       error instanceof Error
         ? error.message
         : 'The message could not be sent. Please try again.'
+
+    // reCAPTCHA response tokens are short-lived and single-use, so request a
+    // fresh challenge before the visitor retries the form.
+    resetRecaptcha()
+    recaptchaError.value = 'Please complete the reCAPTCHA again before retrying.'
   } finally {
     isSubmitting.value = false
   }
@@ -70,6 +179,7 @@ async function submitForm(event) {
             <input type="hidden" name="access_key" :value="WEB3FORMS_ACCESS_KEY" />
             <input type="hidden" name="subject" :value="`Portfolio Inquiry: ${form.concern}`" />
             <input type="hidden" name="from_name" value="Romhert Alteza Portfolio" />
+            <input type="hidden" name="recaptcha_response" :value="recaptchaToken" />
 
             <input
               type="checkbox"
@@ -140,6 +250,19 @@ async function submitForm(event) {
                 rows="7"
                 required
               ></textarea>
+            </div>
+
+            <div class="recaptcha-field mb-3">
+              <label class="text-light d-block mb-2">Spam Protection</label>
+              <div ref="recaptchaContainer" class="recaptcha-container"></div>
+              <p
+                v-if="recaptchaError"
+                class="recaptcha-error mt-2 mb-0"
+                role="alert"
+                aria-live="polite"
+              >
+                {{ recaptchaError }}
+              </p>
             </div>
 
             <p v-if="submitError" class="alert alert-danger py-2" role="alert" aria-live="polite">

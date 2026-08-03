@@ -643,3 +643,26 @@ button {
     font-size: 0.92rem;
   }
 }
+
+/* Google reCAPTCHA */
+.recaptcha-field {
+  max-width: 100%;
+}
+
+.recaptcha-container {
+  min-height: 78px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.recaptcha-error {
+  color: #ffb5b5;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+@media (max-width: 390px) {
+  .recaptcha-container {
+    min-height: 144px;
+  }
+}
