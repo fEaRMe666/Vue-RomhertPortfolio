@@ -1,0 +1,50 @@
+[
+  {
+    "id": 1,
+    "title": "3D plot automation",
+    "description": "Development and maintenance of CAD systems that are responsible for checking design standards, generating 2D layouts into 3D models, and printing out material tables, erection plans, and assembly plans. Developed macros and scripts to automate routine tasks and enhance productivity. Successfully integrated CAD systems with other software platforms and systems.",
+    "image": "/images/projects/3d-plot-automation.jpeg"
+  },
+  {
+    "id": 2,
+    "title": "Land Plotting",
+    "description": "Experience in land development and subdivision design. Using AutoCAD and other software tools, I have designed and laid out land parcels and subdivisions that comply with zoning regulations, topography, and environmental requirements. My experience revolves mainly on laying out lands underneath NGCP transmission lines and coordinating with other professionals to ensure the project is executed efficiently and effectively.",
+    "image": "/images/projects/land-plotting.jpeg"
+  },
+  {
+    "id": 3,
+    "title": "HVAC 3D Layout",
+    "description": "Designing HVAC systems using computer-aided design (CAD) software. Proficient in using CAD tools such as AutoCAD and Cadwe'll Tfas to create detailed HVAC plans. My experience includes designing HVAC systems for commercial and residential buildings, calculating load requirements, and selecting appropriate equipment and materials. Experienced collaborating with architects and contractors to ensure that HVAC plans are integrated smoothly with overall building plans.",
+    "image": "/images/projects/hvac-3d-layout.jpg"
+  },
+  {
+    "id": 4,
+    "title": "Test Engineer",
+    "description": "Tested various VBA applications to ensure proper functionality before release, verified compatibility of existing applications with updated operating systems and frameworks, and utilized Japanese language proficiency to translate system and function documentation from Japanese to English prior to deployment.",
+    "image": "/images/projects/test-engineer.jpg"
+  },
+  {
+    "id": 5,
+    "title": "E-commerce App",
+    "description": "MERN E-Commerce Platform. The platform features dynamic product catalog with filtering and sorting, real-time search, seamless cart updates, secure checkout, and a comprehensive admin dashboard with real-time analytics and user management capabilities.",
+    "image": "/images/projects/ecommerce-app.png"
+  },
+  {
+    "id": 6,
+    "title": "E-commerce API Documentation",
+    "description": "Dynamic E-Commerce Workflow Management. The system features dynamic routes for order processing, real-time inventory updates, and secure user authentication. It also supports seamless automated order reporting and comprehensive product management. Documented Backend API published publicly using Postman.",
+    "image": "/images/projects/ecommerce-api-documentation.png"
+  },
+  {
+    "id": 7,
+    "title": "Course booking App",
+    "description": "A MERN-stack course enrollment system featuring user registration, authentication, and profile management. Authenticated users can create, update, archive, and activate courses. The platform also allows users to browse available courses and enroll seamlessly.",
+    "image": "/images/projects/course-booking-app.png"
+  },
+  {
+    "id": 8,
+    "title": "Airline Booking System Prototype",
+    "description": "Side Project: Interactive prototype simulating end-to-end airline booking functionalities, including flight search, reservation, payment processing, and real-time ticket management.",
+    "image": "/images/projects/airline-booking-system-prototype.png"
+  }
+]
